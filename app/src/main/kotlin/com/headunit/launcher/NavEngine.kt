@@ -1082,6 +1082,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 toast(L.t("Offline pack ready"), 3000)
             } catch (e: Throwable) {
                 packStatus = L.t("Download failed. Tap Download again to carry on.")
+                prefs.put(DATA_WAIT, (System.currentTimeMillis() + 12 * 3_600_000L).toString())
             } finally {
                 packBusy = false; packDownloading = null; packRev++; restyle()
                 PackDownloadService.stop(ctx)
@@ -2518,8 +2519,17 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     private fun autoDataNow(): Boolean {
         val mode = prefs.s(PreferenceKeys.DATA_AUTO, "wifi")
         if (mode == "off" || route != null || (fix?.speed ?: 0.0) > 3.0) return false
-        return mode == "always" || onWifi()
+        // (a phone's hotspot is Wi-Fi too, but it's mobile data that's paid for: there it's offered instead. After a download that failed,
+        // it waits half a day, or a big map that stops half-way would be started again every half hour)
+        if (System.currentTimeMillis() < (prefs.s(DATA_WAIT, "0").toLongOrNull() ?: 0L)) return false
+        return mode == "always" || (onWifi() && RoadPieces.unmetered(ctx))
     }
+
+    /** Room to update [id] by itself: the new roads arrive (in parts, then joined) before the old ones go. */
+    private fun roomToUpdate(id: String): Boolean = try {
+        val d = OfflineRouter.packDir(ctx, id)
+        d.usableSpace > 2 * maxOf(java.io.File(d, "tiles.tar").length(), java.io.File(d, "map.pmtiles").length()) * 11 / 10 + 500_000_000L
+    } catch (e: Exception) { false }
 
     fun checkDataUpdates() {
         // (the phone or head unit does this; the car screen, the same app, doesn't do it twice)
@@ -2531,12 +2541,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val snoozed = (prefs.s(PreferenceKeys.DATASNOOZE, "0").toLongOrNull() ?: 0L) > System.currentTimeMillis()
         if (snoozed && !auto) return
         scope.launch {
-            val found = withContext(Dispatchers.IO) {
-                OfflineRouter.installedIds(ctx).filter { PackRegions.newerOnline(PackRegions.byId(it), OfflineRouter.packDir(ctx, it)) == true }
+            val (found, room) = withContext(Dispatchers.IO) {
+                val l = OfflineRouter.installedIds(ctx).filter { PackRegions.newerOnline(PackRegions.byId(it), OfflineRouter.packDir(ctx, it)) == true }
+                l to l.all { roomToUpdate(it) }
             }
             // updated by itself: the first now, the others one after another as each finishes (as Update does)
-            if (found.isNotEmpty() && autoDataNow() && !packBusy) { autoPending = found.drop(1); dataUpdates = emptyList(); updateData(found.first()) }
-            else dataUpdates = found
+            if (found.isNotEmpty() && room && autoDataNow() && !packBusy) { autoPending = found.drop(1); dataUpdates = emptyList(); updateData(found.first()) }
+            else if (!snoozed) dataUpdates = found
             // UK pump prices (with your Fuel Finder details): only what's changed since last time, so a small download. On the same
             // Wi-Fi / mobile data setting as the rest, but while driving too, as prices are what you want on the way (ricres77, #428)
             val dataMode = prefs.s(PreferenceKeys.DATA_AUTO, "wifi")
@@ -2551,6 +2562,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     }
     /** Areas still to update by themselves after the one downloading now. */
     private var autoPending: List<String> = emptyList()
+    private val DATA_WAIT = "dataautowait"
 
     /** Updates the first area with newer data (the others follow, one at a time, as each finishes). */
     fun updateData(id: String) {
@@ -2694,8 +2706,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             // a postcode district on its own ("M25") is also how roads are named: it goes third, as online, so the motorway
             // still comes first
             val districtOnly = addr.isNotEmpty() && addr.all { it.sub == OfflinePostcodes.districtSub() }
-            if (districtOnly && pack.size >= 2) gpx + own + files + pack.take(2) + addr + pack.drop(2) + towns
-            else gpx + own + files + addr + pack + towns
+            val all = if (districtOnly && pack.size >= 2) gpx + own + files + pack.take(2) + addr + pack.drop(2) + towns
+                else gpx + own + files + addr + pack + towns
+            // (the downloaded area answers first with a connection too: "offline" there looked like the search wasn't working)
+            val mark = L.t(" · offline")
+            if (online()) all.map { if (mark in it.sub) it.copy(sub = it.sub.replace(mark, "")) else it } else all
         } catch (e: Throwable) { emptyList() }
     }
 
@@ -2972,6 +2987,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             while (i < r.pts.size) { ahead += r.pts[i]; i += step }
             if (ahead.lastOrNull() != r.pts.last()) ahead += r.pts.last()
             val chargerData = java.util.concurrent.ConcurrentHashMap<String, Nearby>()
+            val warm = if (chargers) warmLiveChargers(ahead.first()) else null
             fun chargerKey(p: Place) = String.format(Locale.US, "%.5f,%.5f", p.pos.lat, p.pos.lon)
             val found: List<Pair<Place, Int>> = withContext(Dispatchers.IO) {
                 val all = ArrayList<Pair<Place, Int>>()
@@ -3010,6 +3026,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
                 val out = ArrayList<Pair<Place, Int>>()
                 for ((p, t) in all) if (out.none { Geo.dist(it.first.pos, p.pos) < 80 }) out += p to t
+                if (chargers) withLiveSites(out.map { (p, _) -> chargerData[chargerKey(p)] ?: Nearby(p, 0.0, "") }, warm, { ahead.size > 1 && NearFiles.off(ahead, it) <= 2500.0 }) { it }
+                    ?.drop(out.size)?.forEach { n -> chargerData[chargerKey(n.place)] = n; out += n.place to -1 }
                 val own = if (category) emptyList() else out.filter { chainHit(it.first, q) }
                 if (own.size >= 2) own else out
             }
@@ -3049,23 +3067,11 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             chainBusy = false
             following = false
             drawChain()
-            if (chargers && hasKey && online()) {
-                val ids = spots.map { it.chargerId }.filter { it.isNotBlank() }.distinct().take(MAX_LIVE_CHARGERS)
-                if (ids.isNotEmpty()) scope.launch {
-                    val live = withContext(Dispatchers.IO) {
-                        val out = LinkedHashMap<String, Pair<Int, Int>?>()
-                        for (batch in ids.chunked(3)) {
-                            batch.map { id -> async { id to TomTomRest.chargingFree(apiKey, id) } }.forEach { deferred ->
-                                val (id, value) = deferred.await()
-                                out[id] = value
-                            }
-                        }
-                        out
-                    }
-                    if (chain !== view) return@launch
-                    val updated = view.spots.map { s ->
-                        if (s.chargerId.isBlank() || s.chargerId !in live) s else s.copy(chargerFree = live[s.chargerId]?.let { (free, total) -> "$free of $total free" } ?: "No live info")
-                    }
+            if (chargers && online()) {
+                scope.launch {
+                    val live = liveChargers(spots.map { Triple(it.place, it.chargerExtra, it.chargerId) })
+                    if (live.isEmpty() || chain !== view) return@launch
+                    val updated = view.spots.mapIndexed { i, s -> if (i !in live) s else s.copy(chargerFree = LiveChargers.text(live[i])) }
                     chain = view.copy(spots = updated)
                     chainSel = chainSel?.let { selected -> updated.firstOrNull { it.place.pos == selected.place.pos } } ?: updated.firstOrNull()
                     drawChain(fit = false)
@@ -3655,7 +3661,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 rs = rsAll
                 shortRoute = usedOffline && OfflineRouter.endsShort
                 if (shortRoute) toast(L.t("Your downloaded map ends before {0}: the route goes to the edge of it for now, and the rest is planned as soon as there's signal", to.name), 8000)
-                else if (usedOffline && !Plus.free) toast(L.t("Offline route: no traffic or live data"), 4000)
+                // (with no key and a connection every route is planned on the device, so there's nothing to warn about: only with no signal, or
+                // when the online routes should have answered and didn't)
+                else if (usedOffline && !Plus.free && (hasOnline || !online())) toast(L.t("Offline route: no traffic or live data"), 4000)
                 if (rs[0].steps.isEmpty()) toast(L.t("This key returned no turn instructions. Check it has TomTom Routing API access"), 6000)
                 if (departInMin > 0 && !usedOffline && !departApplied) toast(L.t("Departure time not supported here: showing live traffic"), 4000)
                 departMin = departInMin
@@ -4122,6 +4130,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         shortRoute = false
         demoNext = false
         // (only a trip under way: cancelling a route choice leaves the other screen's trip alone)
+        if (route != null && !previewing && simMode == 0) try { TripShare.stop(prefs, closeToEnd()) } catch (e: Exception) { }
         if (route != null && !previewing) try { RouteSync.ended(this) } catch (e: Exception) { }
         itineraryOpen = false
         cancelWaiting()
@@ -4606,6 +4615,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         try { checkPolice(p) } catch (e: Exception) { }
         try { sharedTick(p) } catch (e: Exception) { }
+        if (simMode == 0 && !previewing) try { TripShare.tick(scope, prefs, tripShareNow(), isCar) { toast(L.t("Trip sharing has stopped"), 3000) } } catch (e: Exception) { }
         try { checkWrongWay(p) } catch (e: Exception) { }
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
@@ -4863,6 +4873,8 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val asked = ++nearbyGen
         // (the map zooms out to the places once they're found: not while picking the best stop on its own)
         nearbyFitWanted = !pickBest && !isCar
+        val warm = if (kind == "charging") warmLiveChargers(centre) else null
+        val road by lazy { if (alongRoute && rt != null) RouteExtras.line(rt, progress, progress + 80_000.0, 1000.0, 90) else emptyList() }
         scope.launch {
             try {
                 // the search runs on its own, and the 30 s limit just stops waiting for it: a blocked network read used to hold the
@@ -4982,7 +4994,13 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                 }
                 val found = kotlinx.coroutines.withTimeoutOrNull(30_000L) { work.await() }
                 if (asked != nearbyGen) { work.cancel(); return@launch }
-                val list = if (kind == "charging") found?.let { filterChargers(it) }
+                val list = if (kind == "charging") withLiveSites(found, warm, { p -> if (alongRoute && rt != null) road.size > 1 && NearFiles.off(road, p) <= maxOf(2000.0, evOffM) else Geo.dist(centre, p) <= radius }) { n ->
+                        // (picking the best stop on its own: only a quick charger will do)
+                        if (pickBest && (kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0) < 43.0) null else
+                        if (alongRoute && rt != null) RouteExtras.project(rt, n.place.pos, maxOf(2500.0, evOffM + 500.0), progress)?.takeIf { it.first >= progress - 100 }
+                            ?.let { n.copy(dist = it.first - progress, detourMin = detour(it.second), ahead = true) }
+                        else n.copy(dist = Geo.dist(origin, n.place.pos))
+                    }?.let { filterChargers(it) }
                     else if (mwOnly) found?.filter { !notServices.containsMatchIn(it.place.name) && !notServices.containsMatchIn(it.extra) }
                     else found
                 if (list == null) { work.cancel(); toast(L.t("Search took too long. Check the signal and try again."), 4000); clearNearby(); return@launch }
@@ -5214,24 +5232,49 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     /** The most chargers asked about live availability at once: each one is a TomTom request on the user's own key. */
     private val MAX_LIVE_CHARGERS = 15
 
-    /** Live connector counts, with no more than three TomTom requests in flight at once. */
+    /**
+     * How many are free at each charger (its place, its details and its TomTom id): from the networks' own data first, then TomTom's for
+     * the rest, with no more than three of its requests in flight at once. Null for one TomTom has no live answer for.
+     */
+    private suspend fun liveChargers(list: List<Triple<Place, String, String>>): Map<Int, Pair<Int, Int>?> = withContext(Dispatchers.IO) {
+        val out = HashMap<Int, Pair<Int, Int>?>(LiveChargers.at(list.map { (p, extra, _) -> p.pos to p.name + " " + extra }))
+        if (hasKey) {
+            val rest = list.indices.filter { it !in out && list[it].third.isNotBlank() }.groupBy { list[it].third }
+            for (batch in rest.keys.take(MAX_LIVE_CHARGERS).chunked(3))
+                batch.map { id -> async { id to TomTomRest.chargingFree(apiKey, id) } }.forEach { d -> val (id, v) = d.await(); rest[id]?.forEach { out[it] = v } }
+        }
+        out
+    }
+
+    /** Starts fetching the networks' own list, to be ready when the map's chargers are. */
+    private fun warmLiveChargers(p: LL?) = if (online() && LiveChargers.wanted(p)) scope.launch(Dispatchers.IO) { LiveChargers.fetch() } else null
+
+    /** [found] with the networks' sites the map doesn't know ([inside] says which are wanted, [put] adds how far). They aren't waited for long. */
+    private suspend fun withLiveSites(found: List<Nearby>?, warm: kotlinx.coroutines.Job?, inside: (LL) -> Boolean, put: (Nearby) -> Nearby?): List<Nearby>? {
+        if (warm == null) return found
+        kotlinx.coroutines.withTimeoutOrNull(4_000L) { warm.join() }
+        val more = withContext(Dispatchers.IO) { LiveChargers.missing(found.orEmpty().map { it.place.pos to it.place.name + " " + it.extra }, inside).mapNotNull(put) }
+        return if (more.isEmpty()) found else found.orEmpty() + more
+    }
+
     private fun fillChargerAvailability() {
-        val list = nearby
-        if (!hasKey || !online() || list.none { it.chargeId.isNotBlank() }) return
+        val list = nearby; val asked = nearbyGen
+        if (!online() || list.isEmpty()) return
         scope.launch {
-            val ids = list.map { it.chargeId }.filter { it.isNotBlank() }.distinct().take(MAX_LIVE_CHARGERS)
-            val got = withContext(Dispatchers.IO) {
-                val out = LinkedHashMap<String, Pair<Int, Int>?>()
-                for (batch in ids.chunked(3)) {
-                    batch.map { id -> async { id to TomTomRest.chargingFree(apiKey, id) } }.forEach { deferred ->
-                                val (id, value) = deferred.await()
-                                out[id] = value
-                            }
-                }
-                out
+            val got = liveChargers(list.map { Triple(it.place, it.extra, it.chargeId) })
+            if (nearbyKind != "charging" || nearbyGen != asked) return@launch
+            val by = list.indices.filter { it in got }.associate { list[it].place.pos to LiveChargers.text(got[it]) }
+            if (by.isNotEmpty()) nearby = nearby.map { n -> by[n.place.pos]?.let { n.copy(free = it) } ?: n }
+            // while the list stays open, the networks' own figures are kept up to date (they are already in the app's hands: no key is used)
+            var ours = withContext(Dispatchers.IO) { LiveChargers.at(list.map { it.place.pos to it.place.name + " " + it.extra }) }.keys.map { list[it].place.pos }.toSet()
+            while (ours.isNotEmpty()) {
+                delay(120_000L)
+                if (nearbyKind != "charging" || nearbyGen != asked) return@launch
+                val now = withContext(Dispatchers.IO) { LiveChargers.at(list.map { it.place.pos to it.place.name + " " + it.extra }) }.entries.associate { list[it.key].place.pos to it.value }
+                if (nearbyKind != "charging" || nearbyGen != asked) return@launch
+                nearby = nearby.map { n -> val p = n.place.pos; if (p in now) n.copy(free = LiveChargers.text(now[p])) else if (p in ours) n.copy(free = "") else n }
+                ours = ours + now.keys
             }
-            if (nearbyKind != "charging" || nearby !== list) return@launch
-            nearby = list.map { n -> if (n.chargeId in got) n.copy(free = got[n.chargeId]?.let { (f, t) -> "$f of $t free" } ?: "No live info") else n }
         }
     }
 
@@ -7045,6 +7088,16 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         return L.t(FuelFinder.fuelName(fuel)) + " " + fmtFuelPrice(st.cents, EuFuel.unit(cc))
     }
 
+    /** Share trip's panel is open. */
+    var tripShareOpen by mutableStateOf(false)
+    fun startTripShare() = TripShare.start(scope, prefs) { tripShareNow() }
+    /** The trip as Share trip sends it; null when there's nothing to share (no trip, choosing a route, a simulation). */
+    private fun tripShareNow(): TripShare.State? {
+        val r = route ?: return null; val f = fix ?: return null; val e = eta ?: return null
+        if (previewing || simMode != 0) return null
+        return TripShare.State(f.pos, f.heading, f.speed, e.secs, e.dist, curProgress, r, dest?.pos ?: r.pts.last(), imperial)
+    }
+
     /** "On my way to …, arriving about 10:42 (24 min)" with a map link to the destination, to send from the trip card (#213). */
     fun etaShareText(): String? {
         val e = eta ?: return null
@@ -8113,6 +8166,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
             NavigationPolicy.mayDeclareArrival(isCar, RouteSync.carConnected(), simMode != 0, navStartMs, liveFixAt)
         if (atEnd && said.add("end")) {
             toast(L.t("You have arrived"), 5000)
+            if (simMode == 0) TripShare.stop(prefs, true)
             // an electric car: the battery you're likely to have now becomes the starting level for the next trip, instead of the one
             // typed in before this one (not when the car itself reports it, nor in a simulation; Dixet, #675)
             if (simMode == 0 && CarData.soc == null && navStartMs > 0 && tripDist - navStartDist > 1000.0) try {
@@ -8860,12 +8914,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                                 if (pr.first in a..b) out += n.copy(dist = pr.first, detourMin = detour(pr.second), ahead = true)
                             }
                         }
+                        val part = RouteExtras.line(r, a, b, 800.0, 140)
+                        withLiveSites(out, warmLiveChargers(part.firstOrNull()), { part.size > 1 && NearFiles.off(part, it) <= 2500.0 }) { n ->
+                            // (a stop on the way: only the quick ones)
+                            if ((kwRe.find(n.extra)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0) < 43.0) null
+                            else RouteExtras.project(r, n.place.pos, 2500.0)?.takeIf { it.first in a..b }?.let { n.copy(dist = it.first, detourMin = detour(it.second), ahead = true) }
+                        }?.drop(out.size)?.let { out += it }
                         out.filter { it.detourMin >= 0 }.minByOrNull { it.detourMin }?.let { n ->
                             val used = if (plan != null) EvModel.between(plan, len, p0, n.dist) else (n.dist - p0) / 1000.0 * cons
                             val arr = Math.round(startPct - used / batt * 100.0).toInt().coerceAtLeast(0)
                             val mins = Math.round((80 - arr).coerceAtLeast(10) / 100.0 * batt / 50.0 * 60.0).toInt()
                             // how many are free there now, where the operator shares it
-                            val freeNow = if (n.chargeId.isNotBlank() && hasKey) TomTomRest.chargingFree(apiKey, n.chargeId)?.let { (f, t) -> " · $f of $t free now" } ?: "" else ""
+                            val freeNow = liveChargers(listOf(Triple(n.place, n.extra, n.chargeId)))[0]?.let { (f, t) -> " · $f of $t free now" } ?: ""
                             n.copy(extra = "arrive about $arr% · charge to 80%, about $mins min$freeNow")
                         }
                     } catch (e: Exception) { null }

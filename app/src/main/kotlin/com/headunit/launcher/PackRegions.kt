@@ -5,7 +5,7 @@ import java.net.URL
 
 /**
  * The areas an offline pack can be downloaded for. Each pack is built (once, on GitHub) from the matching Geofabrik extract of
- * OpenStreetMap and published as a release called "pack-<id>". England & Wales and Great Britain keep their original releases.
+ * OpenStreetMap and published as a release called "pack-<id>". Only the old Great Britain pack keeps its original release.
  *
  * The id comes from the Geofabrik path with the continent dropped: europe/france → "france", north-america/us/georgia → "us-georgia".
  * The "Build country packs" workflow uses exactly the same rule, so the app always knows where a pack will be.
@@ -15,9 +15,9 @@ data class PackRegion(val id: String, val name: String, val group: String, val p
                       val parent: String = "",
                       /** Other names it goes by (Bayern for Bavaria), for working out which region you're in. */
                       val also: List<String> = emptyList()) {
-    // the original UK packs live in the HeadUnitOrbis repo; every other area is built in the Horizon-Maps repo
-    val url: String get() = if (id == "ew" || id == "gb") "$RELEASES/pack-$id" else "$COUNTRY_RELEASES/pack-$id"
-    /** Where the speed limit and camera files are: the same release, except the UK packs, whose extras are built in Horizon-Maps. */
+    // the old Great Britain pack lives in the HeadUnitOrbis repo and isn't rebuilt; every other area is built in the Horizon-Maps repo
+    val url: String get() = if (id == "gb") "$RELEASES/pack-$id" else "$COUNTRY_RELEASES/pack-$id"
+    /** Where the speed limit and camera files are: the same release, except the old Great Britain pack, whose extras are built in Horizon-Maps. */
     val extrasUrl: String get() = "$COUNTRY_RELEASES/pack-$id"
 }
 
@@ -301,16 +301,18 @@ object PackRegions {
             c.disconnect()
             return if (ok) lm else null
         }
+        // (a new build goes up file by file over some hours: it's offered once it has settled, so nobody gets half of it)
+        fun fresh(published: Long, had: Long, slack: Long) = isNewer(published, had, slack, System.currentTimeMillis())
         var newer = false
         // the routing data (rebuilt with the rest of the pack): published well after this copy was downloaded
         val tiles = java.io.File(d, "tiles.tar")
         val t = head("${r.url}/tiles.tar") ?: head("${r.url}/tiles.tar.part00")
-        if (t != null && t > 0L && tiles.exists() && t > tiles.lastModified() + 3_600_000L) newer = true
+        if (t != null && tiles.exists() && fresh(t, tiles.lastModified(), 3_600_000L)) newer = true
         // speed limits and cameras: new for this area, or redone since they were downloaded
         if (!newer) for (name in listOf("limits.bin", "cameras.tsv")) {
             val h = head("${r.extrasUrl}/$name") ?: continue
             val f = java.io.File(d, name)
-            if (!f.exists() || (h > 0L && h > f.lastModified() + 600_000L)) { newer = true; break }
+            if (!f.exists() || fresh(h, f.lastModified(), 600_000L)) { newer = true; break }
         }
         // UK postcodes (every postcode in Great Britain, from Ordnance Survey, redone each quarter) and US ZIP codes (from the
         // Census Bureau): new for older packs. Only the postcode file is downloaded then: the pack's other files are kept when
@@ -319,10 +321,15 @@ object PackRegions {
         if (!newer && (r.country.equals("GB", true) || r.country.equals("US", true)) && !OfflineSearchDb.hasFiles(d)) {
             val h = head("${r.extrasUrl}/postcodes.tsv") ?: (if (r.extrasUrl != r.url) head("${r.url}/postcodes.tsv") else null)
             val f = java.io.File(d, "postcodes.tsv")
-            if (h != null && (!f.exists() || (h > 0L && h > f.lastModified() + 600_000L))) newer = true
+            if (h != null && (!f.exists() || fresh(h, f.lastModified(), 600_000L))) newer = true
         }
         newer
     } catch (e: Exception) { null }
+
+    internal const val SETTLE_MS = 12 * 3_600_000L
+
+    /** Whether a file [published] then is newer than the copy from [had], and has been up long enough for the rest of its build to be there. */
+    internal fun isNewer(published: Long, had: Long, slack: Long, now: Long) = published > 0L && published > had + slack && published < now - SETTLE_MS
 
     fun available(r: PackRegion): Boolean? = try {
         fun has(name: String): Boolean {
@@ -332,8 +339,8 @@ object PackRegions {
             c.disconnect()
             return ok
         }
-        // the original UK packs came from the older workflow, where the map was optional: the routing files are enough there
-        if (r.id == "ew" || r.id == "gb") has("valhalla.json")
+        // the old Great Britain pack came from the older workflow, where the map was optional: the routing files are enough there
+        if (r.id == "gb") has("valhalla.json")
         else has("valhalla.json") && (has("map.pmtiles") || has("map.pmtiles.part00")) && (has("places.tsv") || has("places.tsv.part00"))
     } catch (e: Exception) { null }
 }
