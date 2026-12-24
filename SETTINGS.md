@@ -76,6 +76,7 @@ The things most people look for first.
 - **3D buildings**, **Detailed building fronts** (windows, doors and shopfronts, mostly city centres), **3D landmarks** (well-known buildings, bridges and stadiums), **3D hills and valleys** (real terrain, harder work for a slow head unit), **Trees in parks**.
 - **Keep the road ahead clear**: 3D trees and landmarks are left out round your arrow and along the road just ahead, so they never hide it.
 
+- **Seasonal decorations** (with Trees in parks on): the trees follow the time of year: snow, lights and presents at Christmas (and Santa may fly over at night), hearts for Valentine's Day, blossom in spring, eggs at Easter, autumn leaves, and pumpkins at Halloween, some of them outside houses. To look at another season, open the Map test screen.
 - **Night sky in 3D**: twinkling stars above the horizon after dark.
 
 ## Weather
@@ -325,7 +326,7 @@ The things most people look for first.
 **Downloaded areas / Add an area**
 - Download a country or region (**Area**) for offline routing, search, speed limits and cameras. Best on Wi-Fi: a country is usually 1 to 4 GB.
 - **Update automatically**: newer map data, speed limits, cameras and town names download by themselves when you're not driving: *On Wi-Fi only* (the default), *Always* (mobile data too), or *Off* to be asked first.
-- **Always download on mobile data** (under *Roads for your trips*, shown where the app has road files, when there is no API key): with nothing downloaded, the app gets just the roads each trip needs and keeps them. Off (the default) asks first when a trip needs more than 10 MB on mobile data. On Wi-Fi it never asks. *Kept on this device* shows the space used, with Delete.
+- **Always download on mobile data** (under *Roads for your trips*, Google Play version with Plus): with nothing downloaded, the app gets just the roads each trip needs and keeps them. Off (the default) asks first when a trip needs more than 10 MB on mobile data. On Wi-Fi it never asks. *Kept on this device* shows the space used, with Delete.
 
 **Without signal**
 - **Offline mode**: nothing goes online (no traffic, weather or online search). Routes, search, limits and cameras come from your downloaded pack.

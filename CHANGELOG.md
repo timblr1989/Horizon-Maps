@@ -19,13 +19,10 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Windows by day: buildings of about four floors and up now have pale glass windows in daylight, not only lit ones at night
 - Shorelines: lakes, rivers and the coast have a soft lighter edge, fainter at night
 - Sloped roofs: houses near you have sloped roofs that fit their walls, each house in a row with its own, with a switch in Settings › 3D & light
-- Horizon's own live traffic, a first test: in Settings, under Shown on the map, "Traffic from" can be switched from TomTom to Horizon (test). It works out the traffic from buses and motorway signs, so far only around Southampton, the M27 and the M3. Arrival times and incidents still come from TomTom
-- Routes with nothing downloaded: with no API key, trips now work straight away, and across borders too. Great Britain is ready, and other countries are being added. The app gets just the roads a trip needs and keeps them, so the same area works with no signal afterwards. On mobile data it asks before a download of more than 10 MB (Settings > Offline maps)
 - Stops on the progress bar: your stops show on the trip's progress bar as numbered orange discs, the same as on the map
-- Share your trip live: on a route, open More and tap Share trip to send someone a link. They can watch where you are and when you'll arrive in any web browser, with no app or account. On a head unit, scan the code with your phone. It shows only the town you're going to, stops when you arrive, and only your latest position is ever kept
-- Live chargers: the charger lists show how many are free right now, such as "3 of 6 free", with no API key needed. It covers most public networks in the Netherlands, France and Finland, and MFG EV Power (including Morrisons) and Clenergy EV in Great Britain. Chargers that weren't in the app before are added to the lists too. More countries and networks to follow
 - Closures, roadworks and queues in England, Finland and France, with no API key: the app now knows about closed motorways, lane closures, queues and long delays from National Highways' own closure lists and motorway signs, and finds a way round a closed road on your route. Roadworks on other roads are being added. Where a closure is planned but nobody has said it has begun, it says "Road may be closed". Finland and France come from their governments' road information (in France, motorways and main roads only), with crashes and broken-down vehicles too
 - More 3D buildings, all over the world: farms, villages and houses that OpenStreetMap does not have yet now show in 3D, from outlines traced from satellite photos. The app fetches the area you are in once and keeps it, and downloading an offline area brings all of its own
+- Seasonal decorations: the 3D trees follow the time of year, with snow, lights and presents at Christmas, hearts for Valentine's Day, blossom in spring, painted eggs at Easter, autumn leaves, and glowing pumpkins at Halloween (some outside houses too). In December, tilt the map right back at night and watch for Santa's sleigh flying over. Switch it off in Settings, 3D & light
 
 ### Improved
 - Your own TomTom key does more: online routes, the most accurate address search, live traffic and sharp satellite now all come from your free TomTom key. Without one, routes come from your downloaded area and search uses OpenStreetMap. Areas saved with "Mapbox map with no signal" are deleted to free space
@@ -94,7 +91,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Better 3D street models: new traffic lights, street lamps, speed cameras and trees, with more detail and smoother shapes
 - No GPS signal: in a multi-storey car park or garage the map now says when the GPS signal is gone, on phones, head units and Android Auto, uses your phone's Wi-Fi and mobile position where it's good enough, and no longer jumps to a rough guess streets away
 - Road data: speed limits and other OpenStreetMap look-ups no longer use a server run by Mail.ru in Russia. The other three servers do the job
-- Clearer Horizon Maps Plus screen: it shows what Plus adds (routes with nothing to download, live chargers, live trip sharing, and more cars and themes) and what's always free, including the full 3D map and satellite, and the prices fit on screen in landscape.
+- Clearer Horizon Maps Plus screen (Google Play version): it shows what Plus adds (routes with nothing to download, live chargers, live trip sharing, and more cars and themes) and what's always free, including the full 3D map and satellite, and the prices fit on screen in landscape.
 - Clearer Horizon traffic by day: motorways and big A-roads are grey instead of yellow while Horizon traffic is on, so a road without traffic information no longer looks like a slow one.
 - Better search without a key: streets, house numbers, postcodes and businesses are now found from small search files the app fetches for the area you're in and the towns you type, such as "Oxford Street, London". Near a border both countries are searched, and in the USA and Canada towns in every state or province are found. Great Britain is ready, and other countries are being added. Places you've searched before can be found again with no signal
 - Smoother on head units: with the map zoomed far out while you drive, and when the route overview opens. Far out the view is a little flatter there, and the fly-through along a new route starts off (Settings > Fly along a new route turns it back on)
@@ -107,6 +104,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Clearer pictures for choosing a car: Settings now shows each car type in 3D, in your colour
 - Low emission zones all over the world: the warning before you drive into a low emission, clean air or charging zone, and "Avoid Clean Air Zones and ULEZ", now work outside Britain too, with about 165 zones in Germany, France, Spain, Italy, the Netherlands and other countries. Zones only for lorries, buses or mopeds are left out
 - Weather in the Google Play version: it now comes from MET Norway through our own server, so the weather service never sees your phone. The chance of rain is only shown in countries where MET Norway gives one
+- Lanes on the map: where a road gains or loses lanes, splits, joins or meets a roundabout, the lanes now run on smoothly instead of jumping sideways, and slip roads leave from the lanes that lead onto them
+- Lane guidance: the route line now runs down the middle of the right lane as it's drawn on the map and follows it through the junction, and the green light covers exactly the lanes you can use
 
 ### Fixed
 - Android Auto cards in each other's way: a place's card while driving is no longer hidden behind the trip card, and warnings such as speed cameras no longer get squeezed beside the turn card on a narrow split screen: they show on the trip card
@@ -157,6 +156,9 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Routes with no API key: asking for a route with no key and no downloaded area now opens the box to add your key, instead of only a short message.
 - "Offline" shown while connected: with no key, search results and routes from your downloaded area no longer say "offline" when you have a connection
 - Roads missing from the map with a weak signal: when the unit was connected but the signal was too poor to load the map, small roads could be missing even in an area you had downloaded. The map now uses your downloaded area for any piece that does not arrive, and goes back to the online map by itself
+- No road signs in the sky: with the map tilted right back, signs for roads far beyond the horizon no longer hang in the sky
+- Lane advice matches the lane picture: with lanes to use on both sides of the road, the text could say "Use the left three lanes" when the picture showed something else; a lane that is about to end is no longer picked for an exit on the other side (thanks to Dixet, #714)
+- Quickest route: with Prefer simpler routes and Prefer main roads both off, the quickest route is now always the one chosen first (thanks to fm4547379-create, #656)
 
 ## 1.0.1202 — 7 Dec 2026
 

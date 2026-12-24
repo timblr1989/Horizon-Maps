@@ -5,6 +5,7 @@ internal class SettingRef(val title: String, val sub: String, val group: String,
 
 internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE == "play") allSettingsIndex.filter { it.title !in playHidden } else allSettingsIndex.filter { it.title !in githubHidden })
     // (other drivers' reports only in a build with the report server)
+    .filter { com.headunit.launcher.HorizonTraffic.offered || it.title != "Traffic from" }
     .filter { com.headunit.launcher.Weather.radar || it.title != "Rain radar layer" }
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
 
@@ -72,6 +73,7 @@ private val allSettingsIndex = listOf(
     SettingRef("3D landmarks", "Models of well-known buildings", "3D", 1),
     SettingRef("Night sky in 3D", "Twinkling stars above the horizon after dark", "3D", 1),
     SettingRef("Trees in parks", "Simple 3D trees from OpenStreetMap, close in", "3D", 1),
+    SettingRef("Seasonal decorations", "Snow, lights and presents at Christmas, pumpkins at Halloween, eggs at Easter, autumn leaves and blossom", "3D", 1),
     SettingRef("3D traffic lights and cameras", "Real 3D models", "3D street furniture", 1),
     SettingRef("Street lamps", "3D lamp posts, lit at night", "3D street furniture", 1),
     SettingRef("Street lamp spacing", "", "3D street furniture", 1),
