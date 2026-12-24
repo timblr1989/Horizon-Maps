@@ -21,7 +21,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install Android build components
+      - name: Install Android components
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
@@ -35,12 +35,42 @@ jobs:
         with:
           gradle-version: 8.14.4
 
-      - name: Build Horizon Nav
-        run: gradle :app:assemblePublicDebug
+      - name: Restore permanent signing key
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
 
-      - name: Upload APK
+          test -n "$SIGNING_KEYSTORE_BASE64"
+          test -n "$SIGNING_STORE_PASSWORD"
+          test -n "$SIGNING_KEY_ALIAS"
+          test -n "$SIGNING_KEY_PASSWORD"
+
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" \
+            | base64 --decode > signing.keystore
+
+          keytool -list \
+            -keystore signing.keystore \
+            -storepass "$SIGNING_STORE_PASSWORD" \
+            -alias "$SIGNING_KEY_ALIAS" > /dev/null
+
+          echo "Permanent signing key verified."
+
+      - name: Build signed release APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          gradle :app:assembleRelease
+          test -s app/build/outputs/apk/release/HorizonNav-public.apk
+
+      - name: Upload signed APK
         uses: actions/upload-artifact@v6
         with:
-          name: Horizon-Nav-Dev-APK
-          path: app/build/outputs/apk/public/debug/*.apk
+          name: Horizon-Nav-Signed-APK
+          path: app/build/outputs/apk/release/HorizonNav-public.apk
           if-no-files-found: error
