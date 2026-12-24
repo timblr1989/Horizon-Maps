@@ -25,6 +25,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Share your trip live: on a route, open More and tap Share trip to send someone a link. They can watch where you are and when you'll arrive in any web browser, with no app or account. On a head unit, scan the code with your phone. It shows only the town you're going to, stops when you arrive, and only your latest position is ever kept
 - Live chargers: the charger lists show how many are free right now, such as "3 of 6 free", with no API key needed. It covers most public networks in the Netherlands, France and Finland, and MFG EV Power (including Morrisons) and Clenergy EV in Great Britain. Chargers that weren't in the app before are added to the lists too. More countries and networks to follow
 - Closures, roadworks and queues in England, Finland and France, with no API key: the app now knows about closed motorways, lane closures, queues and long delays from National Highways' own closure lists and motorway signs, and finds a way round a closed road on your route. Roadworks on other roads are being added. Where a closure is planned but nobody has said it has begun, it says "Road may be closed". Finland and France come from their governments' road information (in France, motorways and main roads only), with crashes and broken-down vehicles too
+- More 3D buildings, all over the world: farms, villages and houses that OpenStreetMap does not have yet now show in 3D, from outlines traced from satellite photos. The app fetches the area you are in once and keeps it, and downloading an offline area brings all of its own
 
 ### Improved
 - Your own TomTom key does more: online routes, the most accurate address search, live traffic and sharp satellite now all come from your free TomTom key. Without one, routes come from your downloaded area and search uses OpenStreetMap. Areas saved with "Mapbox map with no signal" are deleted to free space
@@ -155,6 +156,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Your arrow stays on the road with no route: it no longer drifts off when the map is zoomed out, and it follows bends smoothly instead of running straight on between GPS updates
 - Routes with no API key: asking for a route with no key and no downloaded area now opens the box to add your key, instead of only a short message.
 - "Offline" shown while connected: with no key, search results and routes from your downloaded area no longer say "offline" when you have a connection
+- Roads missing from the map with a weak signal: when the unit was connected but the signal was too poor to load the map, small roads could be missing even in an area you had downloaded. The map now uses your downloaded area for any piece that does not arrive, and goes back to the online map by itself
 
 ## 1.0.1202 — 7 Dec 2026
 
