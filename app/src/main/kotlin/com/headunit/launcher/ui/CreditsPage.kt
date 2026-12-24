@@ -48,10 +48,10 @@ private class CreditFile(val area: String, val kind: String, val built: String, 
 
 /** Reads the manifest entries kept beside each area's search files (search-<kind>.json). Off the main thread. */
 private fun readCreditFiles(ctx: android.content.Context): List<CreditFile> = try {
-    // the downloaded areas, and the area searched in small pieces with nothing downloaded
+    // the downloaded areas, and the areas searched in small pieces with nothing downloaded
     val areas = OfflineRouter.installedIds(ctx).map { id -> OfflineRouter.packDir(ctx, id) to (try { PackRegions.byId(id).name } catch (e: Exception) { id }) }
-    val pieces = com.headunit.launcher.SearchPieces.creditsDir(ctx)
-    (areas.map { Triple(it.first, it.second, false) } + listOfNotNull(pieces?.let { Triple(it, "Great Britain", true) })).flatMap { (d, name, small) ->
+    val pieces = com.headunit.launcher.SearchPieces.creditsDirs(ctx)
+    (areas.map { Triple(it.first, it.second, false) } + pieces.map { (id, d) -> Triple(d, try { PackRegions.byId(id.removePrefix("pack-")).name } catch (e: Exception) { id }, true) }).flatMap { (d, name, small) ->
         OfflineSearchDb.KINDS.mapNotNull { kind ->
             val f = SearchFiles.infoFile(d, kind)
             if (!f.exists() || !small && !OfflineSearchDb.file(d, kind).exists()) return@mapNotNull null
@@ -104,6 +104,10 @@ internal fun DataCreditsDialog(tomTom: Boolean, onClose: () -> Unit) {
                         onClick = { openLink(ctx, "https://registry.opendata.aws/terrain-tiles/") })
                     if (com.headunit.launcher.HorizonTraffic.offered) SItem(L.t("Live traffic"), com.headunit.launcher.HorizonTraffic.CREDIT,
                         onClick = { openLink(ctx, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/") })
+                    if (com.headunit.launcher.RoadEvents.base.isNotBlank()) SItem(L.t("Roadworks and incidents"), com.headunit.launcher.RoadEvents.CREDIT,
+                        onClick = { openLink(ctx, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/") })
+                    SItem(L.t("Weather"), if (com.headunit.launcher.Weather.ours) "MET Norway (The Norwegian Meteorological Institute), licence CC BY 4.0. The data has been put in a shorter form." else "Weather data by Open-Meteo.com, licence CC BY 4.0",
+                        onClick = { openLink(ctx, if (com.headunit.launcher.Weather.ours) "https://api.met.no/doc/License" else "https://open-meteo.com/") })
                     if (com.headunit.launcher.LiveChargers.offered) SItem(L.t("Live chargers"), com.headunit.launcher.LiveChargers.CREDIT)
                     SItem(L.t("Map and postcode data"), OfflinePostcodes.attribution() + " US ZIP codes: U.S. Census Bureau.")
                 }

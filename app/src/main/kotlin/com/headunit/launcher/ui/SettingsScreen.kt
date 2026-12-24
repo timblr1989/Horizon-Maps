@@ -469,7 +469,7 @@ private fun MapStyleSection(prefs: Prefs, engine: NavEngine) {
     if (com.headunit.launcher.MapThemes.theme(prefs) == "custom") CustomThemeGroup(prefs, engine)
     SavedThemesGroup(prefs)
     SGroup(L.t("The map")) {
-        if (!com.headunit.launcher.Plus.free) SToggle(prefs, L.t("Satellite"), "satellite", false)
+        SToggle(prefs, L.t("Satellite"), "satellite", false)
         SToggle(prefs, L.t("Footpaths and trails"), "paths", true, L.t("Turn off for a cleaner driving map"))
     }
 }
@@ -555,8 +555,8 @@ private fun LightSection(prefs: Prefs, engine: NavEngine) {
 private fun WeatherSection(prefs: Prefs) {
     val live = prefs.b(PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong())
     val metKey = prefs.s(PreferenceKeys.METOFFICE_KEY, "").isNotBlank()
-    SGroup(L.t("Live weather"), footer = if (metKey) L.t("Source: Met Office (key in Keys & accounts), Open-Meteo if it fails.")
-        else L.t("Source: Open-Meteo. In the UK, a free Met Office key (Keys & accounts) is usually more accurate.")) {
+    SGroup(L.t("Live weather"), footer = if (metKey) L.t("Source: Met Office (key in Keys & accounts), Open-Meteo if it fails.").replace("Open-Meteo", com.headunit.launcher.Weather.source)
+        else L.t("Source: Open-Meteo. In the UK, a free Met Office key (Keys & accounts) is usually more accurate.").replace("Open-Meteo", com.headunit.launcher.Weather.source)) {
         // (the key is still "rainfx": switching it on is what fetches the weather where you are, every 10 minutes)
         SToggle(prefs, L.t("Live weather"), PreferenceKeys.RAIN_EFFECTS, com.headunit.launcher.DeviceClass.strong(), L.t("Checks the weather where you are every 10 minutes, for everything below"))
         if (live) {
@@ -571,7 +571,7 @@ private fun WeatherSection(prefs: Prefs) {
     }
     SGroup(L.t("Forecasts and radar")) {
         SToggle(prefs, L.t("Weather on the route"), PreferenceKeys.ROUTEWX, true, L.t("The forecast along your route, for when you'll be there"))
-        SToggle(prefs, L.t("Rain radar layer"), PreferenceKeys.RAIN_RADAR, false, L.t("Live radar from RainViewer, under the route"))
+        if (com.headunit.launcher.Weather.radar) SToggle(prefs, L.t("Rain radar layer"), PreferenceKeys.RAIN_RADAR, false, L.t("Live radar from RainViewer, under the route"))
     }
 }
 
@@ -979,7 +979,9 @@ private fun SpeedSection(prefs: Prefs, engine: NavEngine) {
 private fun ZonesItem() {
     val ctx = LocalContext.current
     val sc = rememberCoroutineScope()
-    var st by remember { mutableStateOf(Zones.all(ctx).let { z -> if (z.isEmpty()) L.t("Not downloaded yet") else Zones.summary(z) }) }
+    var st by remember { mutableStateOf("") }
+    // (the whole world's list: read away from the screen's own work)
+    LaunchedEffect(Unit) { st = withContext(Dispatchers.IO) { Zones.all(ctx).let { z -> if (z.isEmpty()) L.t("Not downloaded yet") else Zones.summary(z) } } }
     var busy by remember { mutableStateOf(false) }
     SItem(L.t("Clean air zones on this unit"), st) {
         SButton(if (busy) L.t("Updating…") else L.t("Update")) {
@@ -1834,7 +1836,7 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Search as I type"), PreferenceKeys.SEARCH_AS_TYPE, true, L.t("Shows results while you type. Off waits until you press the search key on the keyboard, so you can type the whole address first"))
     }
     // Weather (shown in every edition, Plus included: the Met Office key is always your own)
-    SGroup(L.t("Weather"), footer = L.t("Live weather (Settings > Weather) comes from Open-Meteo. In the UK, a free Met Office key is usually more accurate: datahub.metoffice.gov.uk, subscribe to Site-Specific Forecast (Global spot), then paste the API key. If the Met Office fails, Open-Meteo is used.")) {
+    SGroup(L.t("Weather"), footer = L.t("Live weather (Settings > Weather) comes from Open-Meteo. In the UK, a free Met Office key is usually more accurate: datahub.metoffice.gov.uk, subscribe to Site-Specific Forecast (Global spot), then paste the API key. If the Met Office fails, Open-Meteo is used.").replace("Open-Meteo", com.headunit.launcher.Weather.source)) {
         SFieldItem(L.t("Met Office API key"), prefs.s(PreferenceKeys.METOFFICE_KEY, ""), L.t("Optional, UK. Free plan: 360 requests a day (the app asks every 10 minutes at most)"),
             placeholder = L.t("Paste a key")) { prefs.put(PreferenceKeys.METOFFICE_KEY, it.trim()) }
         if (prefs.s(PreferenceKeys.METOFFICE_KEY, "").isNotBlank()) {
@@ -1848,8 +1850,8 @@ private fun KeysSection(prefs: Prefs, engine: NavEngine) {
     // Horizon Maps on Play: the keys are the app's own (Plus) or not needed (the free OpenStreetMap version), so there's nothing to paste
     if (com.headunit.launcher.Plus.offered) {
         SGroup(L.t("Map accounts")) {
-            SNote(if (com.headunit.launcher.Plus.active) L.t("Plus is on: the map, search, routes and traffic use Horizon Maps' own accounts, so there are no keys to add.")
-                else L.t("The free version uses OpenStreetMap, with routes from your downloaded country pack. Horizon Maps Plus adds detailed 3D buildings and landmarks, satellite and live traffic, with no keys to set up."))
+            SNote(if (com.headunit.launcher.Plus.active) L.t("Plus is on: there are no keys to add.")
+                else L.t("The free version plans routes from your downloaded area. Plus plans them with nothing to download."))
         }
         return
     }
@@ -2115,10 +2117,10 @@ private fun MapColoursPicker(value: String, tint: String, strength: Int, onPick:
     SRow(Modifier.padding(bottom = 12.dp)) {
         SItem(L.t("Colours"), L.t("Each theme at night (left) and by day (right)"))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (id in com.headunit.launcher.MapThemes.ids) {
+            for (id in com.headunit.launcher.MapThemes.offered(com.headunit.launcher.MapThemes.ids)) {
                 val name = names[id] ?: id
                 val sel = id == value
-                val locked = com.headunit.launcher.Plus.free && com.headunit.launcher.MapThemes.needsPlus(id)
+                val locked = !com.headunit.launcher.Plus.looks && com.headunit.launcher.MapThemes.needsPlus(id)
                 val sides = remember(id, tint, strength) {
                     listOf(true, false).map { night -> (if (id == "custom") (if (night) listOf("#26304C", "#2F6FB0", "#3F7A5A", "#8A93AE", "#E0A84A", "#2A7BE4") else listOf("#F3EEE6", "#8CC4F0", "#A8DC9C", "#B0A8C8", "#F0C070", "#2A7BE4"))
                         else com.headunit.launcher.MapThemes.swatch(id, night, tint, strength)).map { Color(android.graphics.Color.parseColor(it)) } }
@@ -2177,7 +2179,7 @@ private fun CarPicker(prefs: Prefs, engine: com.headunit.launcher.NavEngine) {
         "supercar" to L.t("Supercar"), "roadster" to L.t("Convertible"), "city" to L.t("City car"), "offroad" to L.t("Off-roader"), "camper" to L.t("Camper van"), "taxi" to L.t("Taxi"), "lorry" to L.t("Lorry"), "racer" to L.t("Racing car"))
     val pics = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
     LaunchedEffect(colour) {
-        for (id in listOf(cur) + (com.headunit.launcher.MapThemes.cars - cur)) {
+        for (id in listOf(cur) + (com.headunit.launcher.MapThemes.offered(com.headunit.launcher.MapThemes.cars) - cur)) {
             val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { try { engine.map.carPreview(id, colour)?.asImageBitmap() } catch (e: Throwable) { null } }
             if (b != null) pics[id] = b
         }
@@ -2185,10 +2187,10 @@ private fun CarPicker(prefs: Prefs, engine: com.headunit.launcher.NavEngine) {
     SItem(L.t("Car type"), names[cur])
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (id in com.headunit.launcher.MapThemes.cars) {
+        for (id in com.headunit.launcher.MapThemes.offered(com.headunit.launcher.MapThemes.cars)) {
             val name = names[id] ?: id
             val sel = id == cur
-            val locked = com.headunit.launcher.Plus.free && com.headunit.launcher.MapThemes.needsPlus(id)
+            val locked = !com.headunit.launcher.Plus.looks && com.headunit.launcher.MapThemes.needsPlus(id)
             Box(Modifier.width(96.dp).clip(RoundedCornerShape(16.dp)).background(if (sel) c.accent.copy(alpha = 0.22f) else c.tile)
                 .border(if (sel) 2.dp else 0.dp, if (sel) c.accent else Color.Transparent, RoundedCornerShape(16.dp))
                 .clickable { if (locked) plusAsk = true else prefs.put(PreferenceKeys.CAR_MODEL, id) }.padding(vertical = 6.dp)) {

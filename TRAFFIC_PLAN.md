@@ -30,7 +30,7 @@ Each step ends with a check. If it fails, we fix it or stop there, before spendi
 ### Step 1. Prove it (now)
 - [x] Quick check: both keys work, about 414 buses live around Southampton, and signs with journey times on the M27 and M3
 - [x] Traffic map tool, to see what was collected
-- [ ] Full day, 23 to 24 December
+- [x] Full day, 23 to 24 December: about a third of the main roads known in the daytime, and 40 to 50% of the motorways (from the signs). Not known elsewhere
 - [ ] Compare it with real jams the owner noted down
 - [ ] A normal weekday in January, once schools are back
 
@@ -39,7 +39,7 @@ Each step ends with a check. If it fails, we fix it or stop there, before spendi
 ### Step 2. Live traffic in the app, Southampton only
 - [ ] Live collector: every minute or two, reads the buses and signs and publishes one small file on files.hrznmaps.com
 - [ ] Test how heavy that is, then choose where it runs (see Costs)
-- [ ] Usual speeds for each road, from the full day
+- [x] Usual speeds for each road, from the full day (24 December; a normal weekday in January will do better)
 - [ ] The app draws that file on the roads and on the route line
 - [ ] A temporary switch in Settings: traffic from TomTom or Horizon. Off by default, not in the Play version. Mockup first
 - [ ] If the file is old or missing, the app shows no Horizon traffic rather than old traffic
@@ -74,9 +74,12 @@ Each step ends with a check. If it fails, we fix it or stop there, before spendi
 **Check:** on test drives, arrival times are about as close as TomTom's.
 
 ### Step 6. Incidents
-- [ ] Closures, lowered limits and queue warnings from National Highways, through the report server's place for official feeds
-- [ ] Route round closed roads
-- [ ] Roadworks from Street Manager (separate free sign-up)
+- [x] Closures and queue warnings from National Highways' closure lists and signs, for all of England (24 December). Built, not yet tried on a real drive
+- [x] Route round closed roads
+- [x] Roadworks from Street Manager: built
+- [ ] The owner's free sign-up for it
+- [ ] Lowered motorway limits, as a clue to a queue (see step 4)
+- [ ] Rebuild the list of signs and stretches (.github/scripts/roads) now and then
 - [ ] Shown with drivers' own reports, without showing the same thing twice
 
 **Check:** a closure on the owner's route appears, and disappears once it's over.
@@ -90,6 +93,9 @@ Buses can't cover quiet roads, or nights and Sundays.
 
 ### Step 8. Beyond England
 - [ ] Scotland, Wales and Northern Ireland: check what live bus and road data each one shares
+- [x] Closures, roadworks and crashes in Finland and France (`server/traffic/abroad.js`)
+- [ ] Closures and roadworks in Norway: free, but the owner has to order a login first (datex@vegvesen.no sends it). Then the same for the
+      Netherlands and Germany
 - [ ] Other countries, starting where Horizon has most users: official speeds first (the Netherlands has them), then live buses
 - [ ] Check every feed's licence before using it, and add its credit line
 

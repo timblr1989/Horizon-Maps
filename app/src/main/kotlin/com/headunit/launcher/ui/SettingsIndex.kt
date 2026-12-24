@@ -5,6 +5,7 @@ internal class SettingRef(val title: String, val sub: String, val group: String,
 
 internal val settingsIndex get() = (if (com.headunit.launcher.BuildConfig.STORE == "play") allSettingsIndex.filter { it.title !in playHidden } else allSettingsIndex.filter { it.title !in githubHidden })
     // (other drivers' reports only in a build with the report server)
+    .filter { com.headunit.launcher.Weather.radar || it.title != "Rain radar layer" }
     .filter { com.headunit.launcher.SharedReportSync.available || it.group != "Reports from other drivers" }
 
 /** Not in the GitHub edition (the media bar's song info needs notification access, which Play Protect blocks in apps installed from a file). */
@@ -35,7 +36,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Day starts at", "", "Day and night", 0),
     SettingRef("Night looks like dusk", "The softer evening light at night instead of fully dark", "Day and night", 0),
     SettingRef("Dim the map in tunnels", "", "Day and night", 0),
-    SettingRef("Colours", "Horizon, Twilight, Ember, Mono, High Contrast, Black & Gold, Synthwave, Blueprint, Cherry Blossom, Carbon & Ice, Aurora, Match my car, Custom", "Colours and lettering", 0),
+    SettingRef("Colours", "Horizon, Twilight, Ember, Mono, High Contrast, Match my car, Custom", "Colours and lettering", 0),
     SettingRef("Car's lighting colour", "The map, mostly at night, takes a hint of it", "Colours and lettering", 0),
     SettingRef("How strong", "How much of the car's lighting colour the map takes", "Colours and lettering", 0),
     SettingRef("Footpaths and trails", "Turn off for a cleaner driving map", "The map", 0),
@@ -110,7 +111,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Turns with you", "", "Your arrow", 4),
     SettingRef("Round crop", "", "Your arrow", 4),
     SettingRef("Remove white background", "Makes a white picture background see-through", "Your arrow", 4),
-    SettingRef("Car type", "Saloon, hatchback, estate, SUV, pickup, van, sports, supercar, convertible, city car, off-roader, camper van, taxi, lorry, racing car", "Your arrow", 4),
+    SettingRef("Car type", "Saloon, hatchback, estate, SUV, pickup, van, sports", "Your arrow", 4),
     SettingRef("Car colour", "", "Your arrow", 4),
     SettingRef("Arrow colour", "", "Your arrow", 4),
     SettingRef("Car size", "Size of the 3D car or arrow", "Your arrow", 4),

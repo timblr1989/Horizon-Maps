@@ -277,8 +277,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     // (with "Night looks like dusk" switched, the map's light changes straight away)
     val nightDusk = prefs.b(PreferenceKeys.NIGHT_AS_DUSK, false)
     LaunchedEffect(dark, themeNow, style, traffic, key, plusOn, nightDusk) { engine.applyStyle(dark) }
-    // (satellite is Plus's: the free OpenStreetMap version has none)
-    val sat = prefs.b(PreferenceKeys.SATELLITE, false) && !com.headunit.launcher.Plus.free
+    val sat = prefs.b(PreferenceKeys.SATELLITE, false)
     val b3d = prefs.b(PreferenceKeys.BUILDINGS_3D, true)
     LaunchedEffect(sat, b3d) { map.setView(sat, b3d) }
     val lampGap = prefs.s(PreferenceKeys.LAMPGAP, "40").toDoubleOrNull() ?: 40.0
@@ -320,7 +319,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
     val flowOn = prefs.b(PreferenceKeys.ROUTEFLOW, true) && engine.route != null && !engine.previewing
     LaunchedEffect(flowOn) { map.setFlow(flowOn) }
     // live rain radar layer (map options)
-    val radarOn = prefs.b(PreferenceKeys.RAIN_RADAR, false)
+    val radarOn = com.headunit.launcher.Weather.radar && prefs.b(PreferenceKeys.RAIN_RADAR, false)
     LaunchedEffect(radarOn) { engine.setRadarOn(radarOn) }
 
     // Migrate saved manual values from the old absolute-percent scale to the new 85%-based

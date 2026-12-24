@@ -1,19 +1,34 @@
 # Horizon Maps Plus: the plan without TomTom
 
 Agreed with the owner on 23 December 2026: build ideas 1, 3, 4, 7 and 8 below. **Rule: nothing that's free today moves behind Plus.**
-Plus keeps its TomTom features until our own replacements have proved themselves. The GitHub version is separate and stays as it is.
+TomTom is being removed from the Google Play version. The GitHub version has no Plus, and keeps its box for your own API key.
 
-## The split (suggested, the owner hasn't settled it yet)
+## The split (agreed with the owner on 24 December 2026)
 
 | | Free | Plus |
 |---|---|---|
-| 3D map, landmarks, lanes, cameras, Android Auto | Yes | Yes |
+| 3D map, landmarks, lanes | Yes | Yes |
+| Directions and voice, speed cameras, limits | Yes | Yes |
+| Android Auto | Yes | Yes |
 | Our own search | Yes | Yes |
-| Routes from a downloaded area | Yes | Yes |
-| Offline maps that update themselves (already in the app) | Yes | Yes |
+| Offline maps that update themselves, and routes from a downloaded area | Yes | Yes |
+| Shared road reports | Yes | Yes |
+| Satellite view (EOX 2016 photos) | Yes | Yes |
 | Routes without downloading an area first | No | Yes |
-| Horizon live traffic | No | Yes |
-| Live chargers, live trip sharing, commute alerts, extra looks | No | Yes |
+| Live chargers | No | Yes |
+| Live trip sharing | No | Yes |
+| 8 extra 3D cars and 6 extra themes | No | Yes |
+| Horizon live traffic, better arrival times and faster routes | No | Yes, once proven, and only where it works |
+| Commute alerts | No | Yes, once traffic is proven |
+
+### To make the app match the split (Google Play version)
+
+- [x] New Plus screen, setup page and Settings banner that say this
+- [x] Routes from our own road files for Plus (they take over once TomTom is out). Don't sell Plus before every area's road files are up, Europe included
+- [x] Satellite for everyone, from EOX
+- [ ] Live chargers and trip sharing: follow Plus already. The extra cars and themes do too, once Plus is switched on
+- [ ] TomTom out of the Play version and the key server (ask the owner before removing it)
+- [ ] The key server then only has to check the subscription
 
 ## What gets built
 
@@ -23,7 +38,12 @@ Plus keeps its TomTom features until our own replacements have proved themselves
       - Still to ask for access (free, by law): Gridserve, Shell Recharge, bp pulse, Ionity, Blink, Fastned, Osprey, InstaVolt, GeniePoint, Tesla.
         Shell, bp pulse, Ionity and Blink all come through Eco-Movement, so one kind of feed covers the four. Keys go in GitHub secrets only
       - char.gy is open but doesn't say whether a charger is in use
-      - Other countries: later, each has its own rules and feeds
+      - [x] Netherlands, France and Finland (24 December 2026), from each country's national open data: about 83,000 sites in all. Operators that
+            only send a list once a night are left out, as that isn't live (E-Flux, Laadnet and Opcharge in the Netherlands, and a few more)
+      - [ ] Privacy policy: the app now fetches chargers in squares about 28 km across, so roughly which area can be seen. Add it before the next Play release
+      - Next: Germany (Mobilithek: the owner has to sign up, then subscribe to each network's feed). Spain's site was down when tried; its data may move
+        in January 2027. Switzerland's old file has been empty since 18 December, its new one needs finding. Belgium's gives one charger at a time, and
+        Portugal's has to be asked for or bought
 - [x] **3. Live trip sharing.** (Built 23 December 2026; the web address `trip.hrznmaps.com` has to be added once in Cloudflare.) A link that shows where you are and when you'll arrive, until you get there. Needs a small web page and our server.
       - The link can't be guessed. It stops on arrival, when you stop sharing, or after a few hours at most, and the position is then deleted
       - Only the latest position is kept, never the trail
@@ -38,7 +58,7 @@ Plus keeps its TomTom features until our own replacements have proved themselves
       - [ ] Publish an app version with those changes before 19 January (or move the date in the workflow)
       - [ ] England & Wales: the owner runs "Build country packs" for `ew`, mode full. Once it's built, point the app at it
             (PackRegions.kt, `url`: today it still downloads from the old HeadUnitOrbis repository)
-- [x] **8. Extra looks.** Eight new 3D cars and six new map themes (Black & Gold, Synthwave, Blueprint, Cherry Blossom, Carbon & Ice, Aurora), all made by us, so there is no licence to keep to. Plus only on Google Play; in the GitHub version for everyone. Seven old themes that hardly changed the map or looked poor were removed; the rest stay free.
+- [x] **8. Extra looks.** Eight new 3D cars and six new map themes (Black & Gold, Synthwave, Blueprint, Cherry Blossom, Carbon & Ice, Aurora), all made by us, so there is no licence to keep to. Only on Google Play with Plus: the GitHub version doesn't have them (owner, 24 December 2026). When Plus goes on sale, put them in the changelog and back in the settings search. Seven old themes that hardly changed the map or looked poor were removed; the rest stay free.
 
 **Order:** 7 (small), 3 (needs nothing else), 1 (once the feeds are found), 8, then 4 once traffic is proven.
 
@@ -51,11 +71,14 @@ Not chosen: phone and head unit in sync, best time to leave, mileage report.
 | EOX satellite, 2016 photos (the ones the app uses) | Free satellite | Yes, with credit (CC BY 4.0, read from their own service list). The 2018 and newer photos are not allowed |
 | Open-Meteo | Weather, and hill heights for electric cars | Not on the free service: non-commercial only. Paid plan reported as $29 a month for 1 million requests |
 | RainViewer | Rain radar | Not on the free service: personal and educational use only |
-| MET Norway | Not used yet | Yes, free, with credit (CC BY 4.0), paid apps included |
+| MET Norway | Weather in the Play version, through our server (`server/weather.js`) | Yes, free, with credit (CC BY 4.0), paid apps included |
 
 - [ ] Don't switch the 2016 satellite address for a newer year: the licence is different.
-- [ ] **Before Plus goes on sale:** in the Play version, move the weather to MET Norway, through our server with a cache.
-- [ ] Before Plus goes on sale: replace or remove the rain radar in the Play version. EUMETNET's OPERA radar (Europe, CC BY 4.0) may do; how to get
+- [x] In the Play version, the weather comes from MET Norway, through our server with a cache. The GitHub version keeps Open-Meteo. The chance of rain is
+      only given for some countries.
+- [ ] Fuel prices in Portugal: check that the government's price service (DGEG) may be used in a paid app. One source says its prices can't be reused commercially
+- [ ] The rain radar goes from the Play version by itself once Plus is switched on (`Weather.radar`). A replacement: EUMETNET's OPERA radar (Europe, CC BY 4.0) may do; how to get
       access isn't clear yet. Rain on the map comes from the weather, so it isn't affected.
 - [ ] Hill heights for electric cars need another source too.
-- [ ] MET Norway's, Open-Meteo's and RainViewer's own pages couldn't be opened from here, only search results quoting them: read them in full first.
+- [ ] The privacy policy on hold should also say that the Play version sends your rough position to our server for the weather, and it isn't kept.
+- [ ] Open-Meteo's and RainViewer's own pages couldn't be opened from here, only search results quoting them: read them in full first.
