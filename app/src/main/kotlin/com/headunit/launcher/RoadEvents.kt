@@ -8,14 +8,19 @@ import java.net.URL
 import java.util.zip.GZIPInputStream
 
 /**
- * Closures, roadworks, queues and delays from official open data, put together by our own collector (server/traffic/roads.js): England,
- * Finland and France's state roads so far, more countries as they appear in the list on the storage, with no app update. Cut into the same squares as [LiveSquares], and only
- * the squares needed are fetched. They become the same [Incident]s as any other, so the warnings, icons and route changes work the same.
+ * Closures, roadworks, queues and delays from official open data, put together by our own collector (server/traffic/roads.js): England
+ * and the places in [CREDIT] so far, more as they appear in the list on the storage, with no app update. Cut into the same squares as
+ * [LiveSquares], and only the squares needed are fetched. They become the same [Incident]s as any other, so the warnings, icons and route changes work the same.
  */
 internal object RoadEvents {
     const val CREDIT = "England: closures and signs from National Highways, roadworks from Street Manager (Department for Transport). " +
         "Contains public sector information licensed under the Open Government Licence v3.0. Roads © OpenStreetMap contributors (ODbL).\n" +
-        "Finland: Fintraffic / digitraffic.fi, licence CC BY 4.0.\nFrance: Bison Futé / DIR, through transport.data.gouv.fr, Licence Ouverte 2.0. The data has been put in a shorter form."
+        "Finland: Fintraffic / digitraffic.fi, licence CC BY 4.0.\nFrance: Bison Futé / DIR, through transport.data.gouv.fr, Licence Ouverte 2.0.\n" +
+        "Netherlands: NDW, open data.\nLuxembourg: CITA, CC0.\nNew Zealand: NZ Transport Agency Waka Kotahi.\nWestern Australia: Main Roads Western Australia, CC BY.\n" +
+        "British Columbia: DriveBC. Contains information licensed under the Open Government Licence – British Columbia.\nQuebec: Ministère des Transports et de la Mobilité durable, CC BY 4.0.\nToronto: City of Toronto. Contains information licensed under the Open Government Licence – Toronto.\n" +
+        "California: Caltrans and the California Highway Patrol.\nIllinois: Illinois Department of Transportation.\n" +
+        "United States: the states' open work zone feeds (WZDx), through the US Department of Transportation: Arizona, Florida, Georgia, Idaho, Indiana, Iowa, Kansas, Kentucky, Maine, Maryland, Minnesota, Mississippi, Missouri, New Hampshire, North Dakota, Oklahoma, South Dakota, Vermont and Washington.\n" +
+        "The data has been put in a shorter form."
     const val ID = "hz-"
     private const val HEADER = 16384
     private const val KEEP = 150_000L
@@ -37,8 +42,11 @@ internal object RoadEvents {
     private val got = HashMap<String, Got>()
     private val asked = HashMap<String, Long>()
 
-    /** Whether [p] may be in one of the places this has (until the list has been asked for once, it may be anywhere: asking is what reads it). */
-    fun covers(p: LL): Boolean = base.isNotBlank() && (lands?.any { it.has(p) } ?: (landsAt == 0L))
+    /**
+     * Whether [p] may be in one of the places this has. Until the list has been read it may be anywhere, as asking is what reads it: also a
+     * while after a try that failed (no signal in a garage when the app started, say), or it would never be asked for again.
+     */
+    fun covers(p: LL): Boolean = base.isNotBlank() && (lands?.any { it.has(p) } ?: (landsAt == 0L || SystemClock.elapsedRealtime() - landsAt > KEEP))
 
     /**
      * What is in the box. For the warnings along a route ([route]) something that is for both ways along a road is in it twice, once each
